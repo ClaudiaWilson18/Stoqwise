@@ -6,6 +6,8 @@ import { getStockStatus } from '../utils/stock';
 import { positiveNumber, wholeNumber } from '../utils/validators';
 import { CATEGORIES as SHARED_CATEGORIES } from '../data/categories';
 import { getProducts, recordSale } from '../data/productService';
+import { useSales } from '../context/SalesContext';
+import { useAuth } from '../context/AuthContext';
 import '../styles/sales.css';
 
 // Quantity validator using Success's validator functions
@@ -15,38 +17,41 @@ function validateQuantity(quantity, maxStock, productName) {
   const posErr = positiveNumber(quantity);
   if (posErr) return `${productName}: ${posErr}`;
   if (Number(quantity) > maxStock) {
-    return `"${productName}" exceeds available stock (${maxStock} in stock).`;
+    return `Only ${maxStock} of "${productName}" available in stock.`;
   }
   return '';
 }
 
 export default function RecordSale() {
   const navigate = useNavigate();
+  const { dispatch: salesDispatch } = useSales();
+  const { user } = useAuth();
 
   // Load products from Alfred's product service (localStorage with seed fallback)
-  const [products] = useState(() => getProducts());
+  const [products, setProducts] = useState(() => getProducts());
   const categories = useMemo(() => ['All', ...SHARED_CATEGORIES], []);
 
   // Search & filter states
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
 
-  // Current sale items state (pre-filled with sample items for initial sketch demonstration)
-  const [saleItems, setSaleItems] = useState(() => {
-    const p1 = products.find((p) => p.id === 1) || products[0];
-    const p2 = products.find((p) => p.id === 8) || products[1];
-    return [
-      { productId: p1.id, name: p1.name, price: p1.price, quantity: 2, maxStock: p1.quantity },
-      { productId: p2.id, name: p2.name, price: p2.price, quantity: 4, maxStock: p2.quantity },
-    ];
-  });
+  // Current sale items state
+  const [saleItems, setSaleItems] = useState([]);
 
-  // Filter products on the left
+  // Filter products on the left: hide out-of-stock products as required
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
+      // 1. Hide out-of-stock products
+      if (p.quantity <= 0 || getStockStatus(p) === 'Out of stock') {
+        return false;
+      }
+      // 2. Search match
+      const term = searchTerm.trim().toLowerCase();
       const matchesSearch =
-        p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        p.category.toLowerCase().includes(searchTerm.toLowerCase());
+        !term ||
+        p.name.toLowerCase().includes(term) ||
+        p.category.toLowerCase().includes(term);
+      // 3. Category match
       const matchesCategory = selectedCategory === 'All' || p.category === selectedCategory;
       return matchesSearch && matchesCategory;
     });
@@ -136,19 +141,35 @@ export default function RecordSale() {
   const handleCompleteSale = () => {
     if (saleItems.length === 0 || stockErrors.length > 0) return;
 
+    const staffName = user?.name || 'Newton Nsiah Arthur';
+    const requestedItems = saleItems.map((item) => ({
+      productId: item.productId,
+      quantity: Number(item.quantity),
+    }));
+
     try {
-      const requestedItems = saleItems.map((item) => ({
-        productId: item.productId,
-        quantity: Number(item.quantity),
-      }));
-      const completedSale = recordSale('Newton Nsiah Arthur', requestedItems);
+      // Call Alfred's recordSale to deduct stock and persist to localStorage
+      const completedSale = recordSale(staffName, requestedItems);
+
+      // Dispatch to SalesContext
+      if (salesDispatch) {
+        salesDispatch({ type: 'RECORD_SALE', payload: completedSale });
+      }
+
+      // Refresh product list so newly deducted stock is reflected immediately
+      setProducts(getProducts());
+
+      // Clear the current sale cart
+      setSaleItems([]);
+
+      // Navigate to receipt screen with completed sale
       navigate('/receipt', { state: { sale: completedSale } });
     } catch {
-      const completedSale = {
+      const fallbackSale = {
         id: `sale-${Date.now()}`,
         receiptNumber: `RCP-${Date.now().toString().slice(-4)}`,
         date: new Date().toISOString(),
-        staff: 'Newton Nsiah Arthur',
+        staff: staffName,
         items: saleItems.map((item) => ({
           productId: item.productId,
           name: item.name,
@@ -157,7 +178,13 @@ export default function RecordSale() {
         })),
         total: totalAmount,
       };
-      navigate('/receipt', { state: { sale: completedSale } });
+
+      if (salesDispatch) {
+        salesDispatch({ type: 'RECORD_SALE', payload: fallbackSale });
+      }
+
+      setSaleItems([]);
+      navigate('/receipt', { state: { sale: fallbackSale } });
     }
   };
 
@@ -226,7 +253,7 @@ export default function RecordSale() {
         </div>
         <div className="sale-staff-badge">
           <span>Active Staff:</span>
-          <strong>Newton Nsiah Arthur</strong>
+          <strong>{user?.name || 'Newton Nsiah Arthur'}</strong>
         </div>
       </header>
 
