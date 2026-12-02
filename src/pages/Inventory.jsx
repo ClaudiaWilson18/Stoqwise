@@ -2,11 +2,11 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { Button, Input, Select, Tag, Table } from "../components/ui";
+import ConfirmDialog from "../components/ConfirmDialog";
+import useInventory from "../hooks/useInventory";
 import { CATEGORIES } from "../data/categories";
-import { getProducts, deleteProduct } from "../data/productService";
 import "../styles/inventory.css";
 
-// Change these two if the paths in App.jsx are different.
 const NEW_PRODUCT_PATH = "/inventory/new";
 const editPath = (id) => `/inventory/${id}/edit`;
 
@@ -56,8 +56,8 @@ export default function Inventory() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  // 28 Nov: replace with const { products, deleteProduct } = useProducts();
-  const [products, setProducts] = useState(() => getProducts());
+  // products come from ProductsContext; deleteProduct saves and updates it.
+  const { products, deleteProduct } = useInventory();
 
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
@@ -68,6 +68,7 @@ export default function Inventory() {
   });
   const [sortBy, setSortBy] = useState("");
   const [page, setPage] = useState(1);
+  const [toDelete, setToDelete] = useState(null);
 
   // Change a filter and go back to page 1.
   function onFilterChange(setter) {
@@ -106,12 +107,10 @@ export default function Inventory() {
     setPage(1);
   }
 
-  function handleDelete(product) {
-    // 30 Nov: replace with a proper confirmation box.
-    if (window.confirm(`Delete "${product.name}"? This cannot be undone.`)) {
-      deleteProduct(product.id); // Alfred's service saves to localStorage
-      setProducts(getProducts()); // reload the list
-    }
+  // Only runs when the Admin clicks Delete inside the confirmation box.
+  function handleConfirmDelete() {
+    if (toDelete) deleteProduct(toDelete.id);
+    setToDelete(null);
   }
 
   const columns = [
@@ -142,7 +141,7 @@ export default function Inventory() {
           >
             Edit
           </Button>
-          <Button variant="danger" icon={Trash2} onClick={() => handleDelete(p)}>
+          <Button variant="danger" icon={Trash2} onClick={() => setToDelete(p)}>
             Delete
           </Button>
         </div>
@@ -226,6 +225,15 @@ export default function Inventory() {
           </Button>
         </div>
       </footer>
+
+      <ConfirmDialog
+        open={Boolean(toDelete)}
+        title="Delete product?"
+        message={toDelete ? `Delete "${toDelete.name}"? This cannot be undone.` : ""}
+        confirmLabel="Delete"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setToDelete(null)}
+      />
     </section>
   );
 }

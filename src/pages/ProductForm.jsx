@@ -2,11 +2,12 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { Button, Input, Select, Card } from "../components/ui";
+import useInventory from "../hooks/useInventory";
+import { getProductById } from "../data/productService";
 import { required, positiveNumber, wholeNumber } from "../utils/validators";
 import { CATEGORIES } from "../data/categories";
 import "../styles/inventory.css";
 
-// Change this if the path in App.jsx is different.
 const INVENTORY_PATH = "/inventory";
 
 const CATEGORY_OPTIONS = [{ value: "", label: "Choose a category" }, ...CATEGORIES];
@@ -19,17 +20,31 @@ const EMPTY_FORM = {
   threshold: "",
 };
 
+// Turns a saved product into the text values the inputs need.
+function toFormValues(product) {
+  return {
+    name: product.name,
+    category: product.category,
+    price: String(product.price),
+    quantity: String(product.quantity),
+    threshold: String(product.threshold),
+  };
+}
+
 // One form for both Add and Edit.
-// Edit mode: the route has an id (for example /inventory/:id/edit),
-// or you pass mode="edit".
-export default function ProductForm({ mode }) {
+//   /inventory/new          -> Add product
+//   /inventory/:id/edit     -> Edit product (the id comes from the address)
+export default function ProductForm() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const isEdit = mode === "edit" || Boolean(id);
+  const isEdit = Boolean(id);
 
-  const [form, setForm] = useState(EMPTY_FORM);
+  const { addProduct, updateProduct } = useInventory();
+
+  // In edit mode, load the saved product once to fill the fields.
+  const [existing] = useState(() => (isEdit ? getProductById(Number(id)) : null));
+  const [form, setForm] = useState(() => (existing ? toFormValues(existing) : EMPTY_FORM));
   // Each key holds an error message, or "" for no error.
-  // Example: { price: "Enter a number above 0" }
   const [errors, setErrors] = useState({});
 
   // Returns an onChange handler for one field.
@@ -59,9 +74,36 @@ export default function ProductForm({ mode }) {
     // Stop here if any field has an error.
     if (Object.values(newErrors).some((msg) => msg !== "")) return;
 
-    // Everything is valid.
-    // 28 Nov onward: call addProduct(form) or updateProduct(id, form)
-    // from useProducts, then goBack().
+    // Everything passed. Inputs give text, so turn the numbers into numbers.
+    const data = {
+      name: form.name.trim(),
+      category: form.category,
+      price: Number(form.price),
+      quantity: Number(form.quantity),
+      threshold: Number(form.threshold),
+    };
+
+    if (isEdit) {
+      updateProduct(existing.id, data);
+    } else {
+      addProduct(data);
+    }
+    goBack();
+  }
+
+  // Edit address with an id that does not exist (for example a deleted product).
+  if (isEdit && !existing) {
+    return (
+      <section className="inv-page">
+        <h1 className="inv-title">Product not found</h1>
+        <p>This product no longer exists. It may have been deleted.</p>
+        <div className="inv-empty-actions">
+          <Button variant="secondary" icon={ArrowLeft} onClick={goBack}>
+            Back to Inventory
+          </Button>
+        </div>
+      </section>
+    );
   }
 
   return (

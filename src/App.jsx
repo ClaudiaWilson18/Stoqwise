@@ -29,6 +29,7 @@ export default function App() {
           <Route element={<RoleRoute allowedRoles={['Admin']} />}>
             <Route path="/inventory" element={<Inventory />} />
             <Route path="/inventory/new" element={<ProductForm />} />
+            <Route path="/inventory/:id/edit" element={<ProductForm />} />
             <Route path="/reports" element={<Reports />} />
           </Route>
         </Route>
