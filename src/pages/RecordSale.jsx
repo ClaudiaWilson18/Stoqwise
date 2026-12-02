@@ -5,8 +5,9 @@ import { Button, Tag, Input, Select, Table, Card, Banner } from '../components/u
 import { getStockStatus } from '../utils/stock';
 import { positiveNumber, wholeNumber } from '../utils/validators';
 import { CATEGORIES as SHARED_CATEGORIES } from '../data/categories';
-import { getProducts, recordSale } from '../data/productService';
+import { getProducts, getSales, recordSale } from '../data/productService';
 import { useSales } from '../context/SalesContext';
+import { useProducts } from '../context/ProductsContext';
 import { useAuth } from '../context/AuthContext';
 import '../styles/sales.css';
 
@@ -24,19 +25,23 @@ function validateQuantity(quantity, maxStock, productName) {
 
 export default function RecordSale() {
   const navigate = useNavigate();
-  const { dispatch: salesDispatch } = useSales();
+  const { sales: contextSales, dispatch: salesDispatch } = useSales();
+  const { products: contextProducts, dispatch: productsDispatch } = useProducts();
   const { user } = useAuth();
 
-  // Load products from Alfred's product service (localStorage with seed fallback)
-  const [products, setProducts] = useState(() => getProducts());
+  // Load products from ProductsContext when populated, otherwise Alfred's product service
+  const [products, setProducts] = useState(() =>
+    contextProducts.length > 0 ? contextProducts : getProducts()
+  );
   const categories = useMemo(() => ['All', ...SHARED_CATEGORIES], []);
 
   // Search & filter states
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
 
-  // Current sale items state
+  // Current sale items state and submission error state
   const [saleItems, setSaleItems] = useState([]);
+  const [submitError, setSubmitError] = useState('');
 
   // Filter products on the left: hide out-of-stock products as required
   const filteredProducts = useMemo(() => {
@@ -79,6 +84,7 @@ export default function RecordSale() {
   // Cart operations
   const handleAddToCart = (product) => {
     if (product.quantity === 0) return;
+    setSubmitError('');
 
     setSaleItems((prev) => {
       const existing = prev.find((item) => item.productId === product.id);
@@ -101,6 +107,7 @@ export default function RecordSale() {
   };
 
   const handleUpdateQuantity = (productId, newQty) => {
+    setSubmitError('');
     const parsed = parseInt(newQty, 10);
     setSaleItems((prev) =>
       prev.map((item) => {
@@ -113,6 +120,7 @@ export default function RecordSale() {
   };
 
   const handleIncrement = (productId) => {
+    setSubmitError('');
     setSaleItems((prev) =>
       prev.map((item) =>
         item.productId === productId ? { ...item, quantity: (Number(item.quantity) || 0) + 1 } : item
@@ -121,6 +129,7 @@ export default function RecordSale() {
   };
 
   const handleDecrement = (productId) => {
+    setSubmitError('');
     setSaleItems((prev) =>
       prev
         .map((item) =>
@@ -131,10 +140,12 @@ export default function RecordSale() {
   };
 
   const handleRemoveItem = (productId) => {
+    setSubmitError('');
     setSaleItems((prev) => prev.filter((item) => item.productId !== productId));
   };
 
   const handleClearSale = () => {
+    setSubmitError('');
     setSaleItems([]);
   };
 
@@ -151,40 +162,29 @@ export default function RecordSale() {
       // Call Alfred's recordSale to deduct stock and persist to localStorage
       const completedSale = recordSale(staffName, requestedItems);
 
-      // Dispatch to SalesContext
-      if (salesDispatch) {
-        salesDispatch({ type: 'RECORD_SALE', payload: completedSale });
+      // Refresh products from storage and sync ProductsContext if initialized
+      const freshProducts = getProducts();
+      setProducts(freshProducts);
+      if (productsDispatch && contextProducts.length > 0) {
+        productsDispatch({ type: 'SET_PRODUCTS', payload: freshProducts });
       }
 
-      // Refresh product list so newly deducted stock is reflected immediately
-      setProducts(getProducts());
+      // Sync SalesContext without dropping existing sales when context starts empty
+      if (salesDispatch) {
+        if (contextSales.length === 0) {
+          salesDispatch({ type: 'SET_SALES', payload: getSales() });
+        } else {
+          salesDispatch({ type: 'RECORD_SALE', payload: completedSale });
+        }
+      }
 
-      // Clear the current sale cart
+      // Clear the current sale cart and navigate to receipt
+      setSubmitError('');
       setSaleItems([]);
-
-      // Navigate to receipt screen with completed sale
       navigate('/receipt', { state: { sale: completedSale } });
-    } catch {
-      const fallbackSale = {
-        id: `sale-${Date.now()}`,
-        receiptNumber: `RCP-${Date.now().toString().slice(-4)}`,
-        date: new Date().toISOString(),
-        staff: staffName,
-        items: saleItems.map((item) => ({
-          productId: item.productId,
-          name: item.name,
-          quantity: Number(item.quantity),
-          price: item.price,
-        })),
-        total: totalAmount,
-      };
-
-      if (salesDispatch) {
-        salesDispatch({ type: 'RECORD_SALE', payload: fallbackSale });
-      }
-
-      setSaleItems([]);
-      navigate('/receipt', { state: { sale: fallbackSale } });
+    } catch (err) {
+      setSubmitError(err?.message || 'Unable to complete sale. Please check item quantities.');
+      setProducts(getProducts());
     }
   };
 
@@ -303,9 +303,14 @@ export default function RecordSale() {
             <span className="sale-count-badge">{totalItemsCount} items</span>
           </div>
 
-          {/* Error area for quantity/stock violations using Alex's Banner */}
-          {stockErrors.length > 0 && (
+          {/* Error area for quantity/stock violations and sale errors using Alex's Banner */}
+          {(stockErrors.length > 0 || submitError) && (
             <div className="sale-error-wrap">
+              {submitError && (
+                <Banner variant="danger" label="Sale error">
+                  {submitError}
+                </Banner>
+              )}
               {stockErrors.map((err, i) => (
                 <Banner key={i} variant="danger" label="Quantity error">
                   {err}
