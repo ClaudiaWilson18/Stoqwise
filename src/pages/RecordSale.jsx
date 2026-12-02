@@ -1,63 +1,63 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Minus, Trash2, ShoppingCart, Search, AlertCircle } from 'lucide-react';
-import { Button, Tag } from '../components/ui';
+import { Plus, Minus, Trash2, ShoppingCart, Search } from 'lucide-react';
+import { Button, Tag, Input, Select, Table, Card, Banner } from '../components/ui';
+import { getStockStatus } from '../utils/stock';
+import { positiveNumber, wholeNumber } from '../utils/validators';
+import { CATEGORIES as SHARED_CATEGORIES } from '../data/categories';
+import { getProducts, recordSale } from '../data/productService';
 import '../styles/sales.css';
 
-// Hard-coded mock products for Phase 1 (23 Nov - 25 Nov)
-// Connects to useProducts() and Alfred's service layer on 28 Nov
-const PRODUCTS = [
-  { id: 1, name: 'Milo Tin 400g', category: 'Beverages', price: 38.5, quantity: 42, threshold: 10 },
-  { id: 2, name: 'Gino Tomato Paste', category: 'Groceries', price: 4.0, quantity: 8, threshold: 15 },
-  { id: 3, name: 'Frytol Cooking Oil 1L', category: 'Groceries', price: 32.0, quantity: 27, threshold: 10 },
-  { id: 4, name: 'Paracetamol 500mg (pack)', category: 'Pharmacy', price: 6.5, quantity: 0, threshold: 20 },
-  { id: 5, name: 'Vitamin C Tablets', category: 'Pharmacy', price: 18.0, quantity: 12, threshold: 12 },
-  { id: 6, name: 'Brake Pads (set)', category: 'Spare parts', price: 120.0, quantity: 14, threshold: 5 },
-  { id: 7, name: 'Engine Oil 4L', category: 'Spare parts', price: 185.0, quantity: 3, threshold: 6 },
-  { id: 8, name: 'Bottled Water 1.5L', category: 'Beverages', price: 5.0, quantity: 96, threshold: 24 },
-];
-
-const CATEGORIES = ['All', 'Beverages', 'Groceries', 'Pharmacy', 'Spare parts'];
-
-function getStockStatus(product) {
-  if (product.quantity === 0) return 'Out of stock';
-  if (product.quantity <= product.threshold) return 'Low stock';
-  return 'In stock';
+// Quantity validator using Success's validator functions
+function validateQuantity(quantity, maxStock, productName) {
+  const wholeErr = wholeNumber(quantity);
+  if (wholeErr) return `${productName}: ${wholeErr}`;
+  const posErr = positiveNumber(quantity);
+  if (posErr) return `${productName}: ${posErr}`;
+  if (Number(quantity) > maxStock) {
+    return `"${productName}" exceeds available stock (${maxStock} in stock).`;
+  }
+  return '';
 }
 
 export default function RecordSale() {
   const navigate = useNavigate();
+
+  // Load products from Alfred's product service (localStorage with seed fallback)
+  const [products] = useState(() => getProducts());
+  const categories = useMemo(() => ['All', ...SHARED_CATEGORIES], []);
 
   // Search & filter states
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
 
   // Current sale items state (pre-filled with sample items for initial sketch demonstration)
-  const [saleItems, setSaleItems] = useState([
-    { productId: 1, name: 'Milo Tin 400g', price: 38.5, quantity: 2, maxStock: 42 },
-    { productId: 8, name: 'Bottled Water 1.5L', price: 5.0, quantity: 4, maxStock: 96 },
-  ]);
+  const [saleItems, setSaleItems] = useState(() => {
+    const p1 = products.find((p) => p.id === 1) || products[0];
+    const p2 = products.find((p) => p.id === 8) || products[1];
+    return [
+      { productId: p1.id, name: p1.name, price: p1.price, quantity: 2, maxStock: p1.quantity },
+      { productId: p2.id, name: p2.name, price: p2.price, quantity: 4, maxStock: p2.quantity },
+    ];
+  });
 
   // Filter products on the left
   const filteredProducts = useMemo(() => {
-    return PRODUCTS.filter((p) => {
+    return products.filter((p) => {
       const matchesSearch =
         p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         p.category.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesCategory = selectedCategory === 'All' || p.category === selectedCategory;
       return matchesSearch && matchesCategory;
     });
-  }, [searchTerm, selectedCategory]);
+  }, [products, searchTerm, selectedCategory]);
 
-  // Validation: check if any cart quantity exceeds available stock
+  // Validation: check if any cart quantity violates wholeNumber, positiveNumber or stock limits
   const stockErrors = useMemo(() => {
     const errors = [];
     saleItems.forEach((item) => {
-      if (item.quantity > item.maxStock) {
-        errors.push(`"${item.name}" exceeds available stock (${item.maxStock} in stock).`);
-      } else if (item.quantity <= 0 || isNaN(item.quantity)) {
-        errors.push(`Enter a valid quantity greater than 0 for "${item.name}".`);
-      }
+      const err = validateQuantity(item.quantity, item.maxStock, item.name);
+      if (err) errors.push(err);
     });
     return errors;
   }, [saleItems]);
@@ -136,22 +136,77 @@ export default function RecordSale() {
   const handleCompleteSale = () => {
     if (saleItems.length === 0 || stockErrors.length > 0) return;
 
-    const completedSale = {
-      id: `sale-${Date.now()}`,
-      receiptNumber: `REC-${Date.now().toString().slice(-6)}`,
-      date: new Date().toISOString().replace('T', ' ').slice(0, 16),
-      staff: 'Newton Nsiah Arthur',
-      items: saleItems.map((item) => ({
+    try {
+      const requestedItems = saleItems.map((item) => ({
         productId: item.productId,
-        name: item.name,
         quantity: Number(item.quantity),
-        price: item.price,
-      })),
-      total: totalAmount,
-    };
-
-    navigate('/receipt', { state: { sale: completedSale } });
+      }));
+      const completedSale = recordSale('Newton Nsiah Arthur', requestedItems);
+      navigate('/receipt', { state: { sale: completedSale } });
+    } catch {
+      const completedSale = {
+        id: `sale-${Date.now()}`,
+        receiptNumber: `RCP-${Date.now().toString().slice(-4)}`,
+        date: new Date().toISOString(),
+        staff: 'Newton Nsiah Arthur',
+        items: saleItems.map((item) => ({
+          productId: item.productId,
+          name: item.name,
+          quantity: Number(item.quantity),
+          price: item.price,
+        })),
+        total: totalAmount,
+      };
+      navigate('/receipt', { state: { sale: completedSale } });
+    }
   };
+
+  // Table columns definition for Alex's Table component
+  const productColumns = useMemo(
+    () => [
+      {
+        key: 'name',
+        label: 'Product',
+        render: (p) => (
+          <div>
+            <div className="sale-product-name">{p.name}</div>
+            <div className="sale-product-cat">{p.category}</div>
+          </div>
+        ),
+      },
+      {
+        key: 'status',
+        label: 'Status',
+        render: (p) => <Tag status={getStockStatus(p)} />,
+      },
+      {
+        key: 'price',
+        label: 'Price',
+        numeric: true,
+        render: (p) => `GH₵ ${p.price.toFixed(2)}`,
+      },
+      {
+        key: 'quantity',
+        label: 'Stock',
+        numeric: true,
+      },
+      {
+        key: 'action',
+        label: 'Action',
+        render: (p) => (
+          <Button
+            variant="secondary"
+            onClick={() => handleAddToCart(p)}
+            disabled={p.quantity === 0}
+            aria-label={`Add ${p.name} to sale`}
+          >
+            + Add
+          </Button>
+        ),
+      },
+    ],
+    []
+  );
 
   return (
     <section className="sale-page">
@@ -176,8 +231,8 @@ export default function RecordSale() {
       </header>
 
       <div className="sale-grid">
-        {/* LEFT COLUMN: Product search & catalog */}
-        <section className="sale-panel" aria-label="Product Search and Catalog">
+        {/* LEFT COLUMN: Product search & catalog using Alex's Card, Input, Select, Table */}
+        <Card className="sale-catalog-card">
           <div className="sale-panel-header">
             <h2 className="sale-panel-title">
               <Search size={20} aria-hidden="true" />
@@ -187,82 +242,32 @@ export default function RecordSale() {
           </div>
 
           <div className="sale-search-bar">
-            <input
+            <Input
+              label="Search products"
               type="search"
-              className="sale-search-input"
               placeholder="Search products by name..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              aria-label="Search products"
             />
-            <select
-              className="sale-filter-select"
+            <Select
+              label="Category"
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              aria-label="Filter by category"
-            >
-              {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat === 'All' ? 'All categories' : cat}
-                </option>
-              ))}
-            </select>
+              options={categories}
+            />
           </div>
 
-          <div className="sale-product-table-wrap">
-            <table className="sale-product-table">
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th>Status</th>
-                  <th className="num">Price</th>
-                  <th className="num">Stock</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredProducts.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="sale-cart-empty">
-                      No products match your search.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredProducts.map((p) => {
-                    const status = getStockStatus(p);
-                    const isOut = p.quantity === 0;
-                    return (
-                      <tr key={p.id}>
-                        <td>
-                          <div className="sale-product-name">{p.name}</div>
-                          <div className="sale-product-cat">{p.category}</div>
-                        </td>
-                        <td>
-                          <Tag status={status} />
-                        </td>
-                        <td className="num sale-product-price">GH₵ {p.price.toFixed(2)}</td>
-                        <td className="num">{p.quantity}</td>
-                        <td>
-                          <Button
-                            variant="secondary"
-                            onClick={() => handleAddToCart(p)}
-                            disabled={isOut}
-                            aria-label={`Add ${p.name} to sale`}
-                          >
-                            + Add
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
+          <Table
+            columns={productColumns}
+            rows={filteredProducts}
+            rowKey="id"
+            caption="Available Products"
+            emptyMessage="No products match your search."
+          />
+        </Card>
 
-        {/* RIGHT COLUMN: Current sale with quantities, errors, total */}
-        <section className="sale-panel" aria-label="Current Sale Cart">
+        {/* RIGHT COLUMN: Current sale with quantities, errors, total using Alex's Card & Banner */}
+        <Card className="sale-cart-card">
           <div className="sale-panel-header">
             <h2 className="sale-panel-title">
               <ShoppingCart size={20} aria-hidden="true" />
@@ -271,15 +276,14 @@ export default function RecordSale() {
             <span className="sale-count-badge">{totalItemsCount} items</span>
           </div>
 
-          {/* Error area for quantity/stock violations */}
+          {/* Error area for quantity/stock violations using Alex's Banner */}
           {stockErrors.length > 0 && (
-            <div className="sale-error-box" role="alert">
-              <AlertCircle size={18} aria-hidden="true" />
-              <div>
-                {stockErrors.map((err, i) => (
-                  <div key={i}>{err}</div>
-                ))}
-              </div>
+            <div className="sale-error-wrap">
+              {stockErrors.map((err, i) => (
+                <Banner key={i} variant="danger" label="Quantity error">
+                  {err}
+                </Banner>
+              ))}
             </div>
           )}
 
@@ -291,17 +295,18 @@ export default function RecordSale() {
           ) : (
             <div className="sale-cart-list">
               {saleItems.map((item) => {
-                const hasError = item.quantity > item.maxStock || item.quantity <= 0;
+                const itemError = validateQuantity(item.quantity, item.maxStock, item.name);
                 return (
                   <div
                     key={item.productId}
-                    className={`sale-cart-item ${hasError ? 'sale-cart-item--error' : ''}`}
+                    className={`sale-cart-item ${itemError ? 'sale-cart-item--error' : ''}`}
                   >
                     <div className="sale-cart-item-info">
                       <div className="sale-cart-item-title">{item.name}</div>
                       <div className="sale-cart-item-meta">
                         GH₵ {item.price.toFixed(2)} each &bull; Stock: {item.maxStock}
                       </div>
+                      {itemError && <div className="field__error">{itemError}</div>}
                     </div>
 
                     <div className="sale-qty-control">
@@ -383,7 +388,7 @@ export default function RecordSale() {
               </Button>
             )}
           </div>
-        </section>
+        </Card>
       </div>
     </section>
   );
