@@ -1,19 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Input, Select, Table, Card } from '../components/ui';
-import { useSales } from '../context/SalesContext';
-import * as productService from '../data/productService';
-import { seedSales } from '../data/sales';
+import { getSales } from '../data/productService';
 import '../styles/sales-history.css';
 
 const PAGE_SIZE = 10;
 const ALL_STAFF = 'All staff';
-
-// Reads saved sales if the service offers them, otherwise uses the seed data.
-function loadSales() {
-  if (typeof productService.getSales === 'function') return productService.getSales();
-  return seedSales;
-}
 
 // Turns an ISO date into YYYY-MM-DD in the user's local time, for date filtering.
 function toDay(iso) {
@@ -29,13 +21,10 @@ function formatDate(iso) {
 
 export default function SalesHistory() {
   const navigate = useNavigate();
-  const { sales: contextSales } = useSales();
+// Read the saved sales fresh each time this page opens.
+  const [allSales] = useState(() => getSales());
 
-  // Use the shared context when it has sales, otherwise load them directly.
-  const [loadedSales] = useState(() => loadSales());
-  const allSales = contextSales.length > 0 ? contextSales : loadedSales;
-
-  // Filter states
+// Filter states
   const [receipt, setReceipt] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
