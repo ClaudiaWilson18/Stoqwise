@@ -46,14 +46,12 @@
   font-weight: 700;
 }
 
-/* Low stock: amber fill, dashed border, text label */
 .low-stock__tag--low {
   background: #fef3c7;
   color: #92400e;
   border: 1px dashed #92400e;
 }
 
-/* Out of stock: red border, text label */
 .low-stock__tag--out {
   background: #ffffff;
   color: #b91c1c;
