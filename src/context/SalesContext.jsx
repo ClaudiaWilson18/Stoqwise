@@ -1,9 +1,8 @@
 import { createContext, useContext, useReducer } from 'react'
-
+import { getSales } from '../data/productService'
 const SalesContext = createContext(null)
 
-const initialState = { sales: [] }
-
+const initState = () => ({ sales: getSales() })
 function salesReducer(state, action) {
     switch (action.type) {
         case 'SET_SALES':
@@ -16,7 +15,7 @@ function salesReducer(state, action) {
 }
 
 export function SalesProvider({ children }) {
-    const [state, dispatch] = useReducer(salesReducer, initialState)
+    const [state, dispatch] = useReducer(salesReducer, undefined, initState)
     return (
         <SalesContext.Provider value={{ ...state, dispatch }}>
             {children}
