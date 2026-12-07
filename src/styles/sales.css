@@ -657,3 +657,6 @@
     grid-template-columns: 1fr;
   }
 }
+.sale-qty-input.sale-qty-input--error {
+    border: 2px solid #B91C1C;
+}

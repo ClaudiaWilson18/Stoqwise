@@ -18,7 +18,10 @@ export function usernameOrEmail(value) {
     if (v.includes('@')) {
         return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? '' : 'Enter a valid email address'
     }
-    return v.length >= 3 ? '' : 'Username must be at least 3 characters'
+        if (v.length < 3) return 'Username must be at least 3 characters'
+    return /^[A-Za-z0-9._-]+$/.test(v)
+        ? ''
+        : 'Use only letters, numbers, dots, underscores or hyphens'
 }
 
 export function passwordLength(value, min = 6) {

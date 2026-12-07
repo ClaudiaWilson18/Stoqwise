@@ -9,22 +9,25 @@ export default function Login() {
     const navigate = useNavigate()
     const { dispatch } = useAuth()
     const [form, setForm] = useState({ identifier: '', password: '' })
+    const [errors, setErrors] = useState({})
     const [error, setError] = useState('')
+    const [showPassword, setShowPassword] = useState(false)
 
     const handleChange = (e) => {
         setForm({ ...form, [e.target.id]: e.target.value })
+        setErrors({ ...errors, [e.target.id]: '' })
         setError('')
     }
 
     const handleSubmit = (e) => {
         e.preventDefault()
 
-        const problem =
-            usernameOrEmail(form.identifier) || required(form.password, 'Password')
-        if (problem) {
-            setError(problem)
-            return
+        const newErrors = {
+            identifier: usernameOrEmail(form.identifier),
+            password: required(form.password, 'Password'),
         }
+        setErrors(newErrors)
+        if (newErrors.identifier || newErrors.password) return
 
         const wanted = form.identifier.trim().toLowerCase()
         const match = getUsers().find(
@@ -62,17 +65,30 @@ export default function Login() {
                     value={form.identifier}
                     onChange={handleChange}
                     placeholder="Enter your username or email"
+                    className={errors.identifier ? 'input-error' : ''}
+                    aria-invalid={!!errors.identifier}
                 />
+                {errors.identifier && <p className="field-error">{errors.identifier}</p>}
 
                 <label htmlFor="password">Password</label>
                 <input
                     id="password"
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     value={form.password}
                     onChange={handleChange}
                     placeholder="Enter your password"
+                    className={errors.password ? 'input-error' : ''}
+                    aria-invalid={!!errors.password}
                 />
+                {errors.password && <p className="field-error">{errors.password}</p>}
+                <button
+                   type="button"
+                   className="toggle-password"
+                   onClick={() => setShowPassword(!showPassword)}>
 
+                  {showPassword ? 'Hide' : 'Show'} password
+                </button>
+                
                 <button type="submit">Log in</button>
 
                 <p className="login-switch">
