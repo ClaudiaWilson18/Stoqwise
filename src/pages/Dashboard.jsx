@@ -3,6 +3,9 @@ import {
   ResponsiveContainer,
   LineChart,
   Line,
+  BarChart,
+  Bar,
+  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -13,13 +16,24 @@ import { useSales } from '../context/SalesContext';
 import useInventory from '../hooks/useInventory';
 import { getProducts } from '../data/productService';
 import { getLowStockCount, getStockStatus } from '../utils/stock';
-import { getSalesByDay, getSalesByMonth } from '../utils/selectors';
+import {
+  getSalesByDay,
+  getSalesByMonth,
+  getTopProducts,
+  getStockLevels,
+} from '../utils/selectors';
 import '../styles/dashboard.css';
 
 const CHART_COLORS = {
   teal: '#0f766e',
   amber: '#d97706',
   slate: '#475569',
+};
+
+const STOCK_LEVEL_COLORS = {
+  'In stock': CHART_COLORS.teal,
+  'Low stock': CHART_COLORS.amber,
+  'Out of stock': CHART_COLORS.slate,
 };
 
 function formatCurrency(amount) {
@@ -38,6 +52,9 @@ export default function Dashboard() {
   const salesTrendData = useMemo(() => {
     return salesView === 'daily' ? getSalesByDay(sales) : getSalesByMonth(sales);
   }, [sales, salesView]);
+
+  const topProductsData = useMemo(() => getTopProducts(sales, 5), [sales]);
+  const stockLevelsData = useMemo(() => getStockLevels(products), [products]);
 
   const summary = useMemo(() => {
     const totalRevenue =
@@ -184,6 +201,128 @@ export default function Dashboard() {
               </ResponsiveContainer>
             </div>
           )}
+        </Card>
+
+        <Card className="dashboard-chart-card">
+          <div className="dashboard-chart-header">
+            <div>
+              <h2 className="dashboard-chart-title">Top-selling products</h2>
+              <p className="dashboard-chart-subtitle">Highest units sold across recorded sales</p>
+            </div>
+          </div>
+
+          {topProductsData.length === 0 ? (
+            <p className="dashboard-chart-empty">No product sales recorded yet.</p>
+          ) : (
+            <div className="dashboard-chart-box">
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart
+                  data={topProductsData}
+                  margin={{ top: 12, right: 16, left: 12, bottom: 28 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#d9d9d4" />
+                  <XAxis
+                    dataKey="name"
+                    tick={{ fill: '#4b5563', fontSize: 12 }}
+                    interval={0}
+                    label={{
+                      value: 'Product',
+                      position: 'insideBottom',
+                      offset: -18,
+                      fill: '#4b5563',
+                      fontSize: 13,
+                    }}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    tick={{ fill: '#4b5563', fontSize: 12 }}
+                    label={{
+                      value: 'Units sold',
+                      angle: -90,
+                      position: 'insideLeft',
+                      offset: 0,
+                      fill: '#4b5563',
+                      fontSize: 13,
+                    }}
+                  />
+                  <Tooltip formatter={(value) => [value, 'Units sold']} />
+                  <Bar
+                    dataKey="quantity"
+                    name="Units sold"
+                    fill={CHART_COLORS.slate}
+                    radius={[6, 6, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </Card>
+
+        <Card className="dashboard-chart-card">
+          <div className="dashboard-chart-header">
+            <div>
+              <h2 className="dashboard-chart-title">Stock levels</h2>
+              <p className="dashboard-chart-subtitle">Products grouped by current stock status</p>
+            </div>
+          </div>
+
+          <div className="dashboard-chart-box">
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart
+                data={stockLevelsData}
+                margin={{ top: 12, right: 16, left: 12, bottom: 24 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#d9d9d4" />
+                <XAxis
+                  dataKey="status"
+                  tick={{ fill: '#4b5563', fontSize: 12 }}
+                  label={{
+                    value: 'Stock status',
+                    position: 'insideBottom',
+                    offset: -14,
+                    fill: '#4b5563',
+                    fontSize: 13,
+                  }}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fill: '#4b5563', fontSize: 12 }}
+                  label={{
+                    value: 'Products',
+                    angle: -90,
+                    position: 'insideLeft',
+                    offset: 0,
+                    fill: '#4b5563',
+                    fontSize: 13,
+                  }}
+                />
+                <Tooltip formatter={(value, _name, item) => [value, item?.payload?.status || 'Products']} />
+                <Bar dataKey="count" name="Products" radius={[6, 6, 0, 0]}>
+                  {stockLevelsData.map((entry) => (
+                    <Cell
+                      key={entry.status}
+                      fill={STOCK_LEVEL_COLORS[entry.status] || CHART_COLORS.slate}
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+
+          <ul className="dashboard-legend" aria-label="Stock status legend">
+            <li>
+              <span className="dashboard-legend-swatch dashboard-legend-swatch--teal" aria-hidden="true" />
+              <span>In stock</span>
+            </li>
+            <li>
+              <span className="dashboard-legend-swatch dashboard-legend-swatch--amber" aria-hidden="true" />
+              <span>Low stock</span>
+            </li>
+            <li>
+              <span className="dashboard-legend-swatch dashboard-legend-swatch--slate" aria-hidden="true" />
+              <span>Out of stock</span>
+            </li>
+          </ul>
         </Card>
       </section>
     </div>
