@@ -82,3 +82,17 @@
 .login-switch a {
     color: #b45309;
 }
+.login-card p.field-error { color: #B91C1C; font-size: 13px; margin: 4px 0 0; }
+.login-card button.toggle-password { background: #fff; color: #1F2937; border: 1px solid #D9D9D4; }
+.login-card input.input-error {
+    border: 2px solid #B91C1C;
+}
+
+.login-card input.input-error:focus {
+    outline: 2px solid #B91C1C;
+    outline-offset: 1px;
+}
+
+.login-card button.toggle-password:hover {
+    background: #f1f5f9;
+}

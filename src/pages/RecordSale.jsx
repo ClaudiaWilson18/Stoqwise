@@ -345,14 +345,15 @@ export default function RecordSale() {
                               <Minus size={14} />
                             </button>
                             <input
-                                type="number"
-                                className="sale-qty-input"
-                                min="1"
-                                max={item.maxStock}
-                                value={item.quantity}
-                                onChange={(e) => handleUpdateQuantity(item.productId, e.target.value)}
-                                aria-label={`Quantity for ${item.name}`}
-                            />
+                              type="number"
+                              className={`sale-qty-input ${itemError ? 'sale-qty-input--error' : ''}`}
+                              min="1"
+                              max={item.maxStock}
+                              value={item.quantity}
+                              onChange={(e) => handleUpdateQuantity(item.productId, e.target.value)}
+                              aria-label={`Quantity for ${item.name}`}
+                              aria-invalid={!!itemError}
+                             />
                             <button
                                 type="button"
                                 className="sale-qty-btn"
