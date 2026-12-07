@@ -34,6 +34,7 @@ export default function ConfirmDialog({
       ref={ref}
       className="confirm"
       aria-labelledby="confirm-title"
+      aria-describedby="confirm-text"
       onCancel={(e) => {
         // Esc key: let our own state close it.
         e.preventDefault();
@@ -43,7 +44,7 @@ export default function ConfirmDialog({
       <h2 id="confirm-title" className="confirm__title">
         {title}
       </h2>
-      <p className="confirm__text">{message}</p>
+      <p id="confirm-text" className="confirm__text">{message}</p>
       <div className="confirm__actions">
         <Button variant="secondary" onClick={onCancel}>
           Cancel

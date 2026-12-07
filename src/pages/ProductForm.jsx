@@ -20,6 +20,15 @@ const EMPTY_FORM = {
   threshold: "",
 };
 
+// Each field's id, so Save can move the cursor to the first one with an error.
+const FIELD_IDS = {
+  name: "pf-name",
+  category: "pf-category",
+  price: "pf-price",
+  quantity: "pf-quantity",
+  threshold: "pf-threshold",
+};
+
 // Turns a saved product into the text values the inputs need.
 function toFormValues(product) {
   return {
@@ -71,8 +80,13 @@ export default function ProductForm() {
     };
     setErrors(newErrors);
 
-    // Stop here if any field has an error.
-    if (Object.values(newErrors).some((msg) => msg !== "")) return;
+    // If a field has an error, stop and put the cursor in the first such field,
+    // so a keyboard user does not have to tab back up to find it.
+    const firstBad = Object.keys(newErrors).find((key) => newErrors[key] !== "");
+    if (firstBad) {
+      document.getElementById(FIELD_IDS[firstBad])?.focus();
+      return;
+    }
 
     // Everything passed. Inputs give text, so turn the numbers into numbers.
     const data = {
@@ -119,6 +133,7 @@ export default function ProductForm() {
       <Card className="pf-card">
         <form onSubmit={handleSubmit} noValidate className="pf-form">
           <Input
+            id={FIELD_IDS.name}
             label="Product name"
             value={form.name}
             onChange={update("name")}
@@ -128,6 +143,7 @@ export default function ProductForm() {
           />
 
           <Select
+            id={FIELD_IDS.category}
             label="Category"
             options={CATEGORY_OPTIONS}
             value={form.category}
@@ -139,6 +155,7 @@ export default function ProductForm() {
 
           <div className="pf-row">
             <Input
+              id={FIELD_IDS.price}
               label="Price"
               type="number"
               min="0"
@@ -150,6 +167,7 @@ export default function ProductForm() {
               required
             />
             <Input
+              id={FIELD_IDS.quantity}
               label="Quantity in stock"
               type="number"
               min="0"
@@ -163,6 +181,7 @@ export default function ProductForm() {
           </div>
 
           <Input
+            id={FIELD_IDS.threshold}
             label="Low-stock threshold"
             type="number"
             min="0"

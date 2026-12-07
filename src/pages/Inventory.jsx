@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { Button, Input, Select, Tag, Table } from "../components/ui";
@@ -57,7 +57,8 @@ export default function Inventory() {
   const [searchParams] = useSearchParams();
 
   // products come from ProductsContext; deleteProduct saves and updates it.
-  const { products, deleteProduct } = useInventory();
+  // loading is true until the first load has finished.
+  const { products, loading, deleteProduct } = useInventory();
 
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
@@ -69,6 +70,7 @@ export default function Inventory() {
   const [sortBy, setSortBy] = useState("");
   const [page, setPage] = useState(1);
   const [toDelete, setToDelete] = useState(null);
+  const titleRef = useRef(null);
 
   // Change a filter and go back to page 1.
   function onFilterChange(setter) {
@@ -99,6 +101,12 @@ export default function Inventory() {
 
   const hasFilters = term || category || status || sortBy;
 
+  // Two different empty situations get two different messages.
+  const emptyMessage =
+    products.length === 0
+      ? "There are no products yet. Choose Add product to create the first one."
+      : "No products found. Try a different search, or clear the filters.";
+
   function clearFilters() {
     setSearch("");
     setCategory("");
@@ -111,6 +119,9 @@ export default function Inventory() {
   function handleConfirmDelete() {
     if (toDelete) deleteProduct(toDelete.id);
     setToDelete(null);
+    // The row that opened the box is gone, so keyboard users would lose their
+    // place. Move focus to the page title once the box has closed.
+    setTimeout(() => titleRef.current?.focus(), 0);
   }
 
   const columns = [
@@ -132,16 +143,24 @@ export default function Inventory() {
     {
       key: "actions",
       label: "Actions",
+      // aria-label names the product, so a screen reader does not hear
+      // "Edit, Edit, Edit" down the whole column.
       render: (p) => (
         <div className="inv-actions">
           <Button
             variant="secondary"
             icon={Pencil}
+            aria-label={`Edit ${p.name}`}
             onClick={() => navigate(editPath(p.id))}
           >
             Edit
           </Button>
-          <Button variant="danger" icon={Trash2} onClick={() => setToDelete(p)}>
+          <Button
+            variant="danger"
+            icon={Trash2}
+            aria-label={`Delete ${p.name}`}
+            onClick={() => setToDelete(p)}
+          >
             Delete
           </Button>
         </div>
@@ -152,7 +171,9 @@ export default function Inventory() {
   return (
     <section className="inv-page">
       <header className="inv-header">
-        <h1 className="inv-title">Inventory</h1>
+        <h1 className="inv-title" ref={titleRef} tabIndex={-1}>
+          Inventory
+        </h1>
         <Button icon={Plus} onClick={() => navigate(NEW_PRODUCT_PATH)}>
           Add product
         </Button>
@@ -186,15 +207,21 @@ export default function Inventory() {
         />
       </div>
 
-      <Table
-        columns={columns}
-        rows={rows}
-        rowKey="id"
-        caption="Products"
-        emptyMessage="No products found. Try a different search, or clear the filters."
-      />
+      {loading ? (
+        <p className="inv-loading" role="status">
+          Loading products…
+        </p>
+      ) : (
+        <Table
+          columns={columns}
+          rows={rows}
+          rowKey="id"
+          caption="Products"
+          emptyMessage={emptyMessage}
+        />
+      )}
 
-      {total === 0 && hasFilters && (
+      {!loading && total === 0 && hasFilters && (
         <div className="inv-empty-actions">
           <Button variant="secondary" onClick={clearFilters}>
             Clear filters
@@ -203,7 +230,8 @@ export default function Inventory() {
       )}
 
       <footer className="inv-footer">
-        <p className="inv-count">
+        {/* aria-live: screen readers hear the new count when filters change */}
+        <p className="inv-count" aria-live="polite">
           {total === 0
             ? "Showing 0 products"
             : `Showing ${startIndex + 1} to ${startIndex + rows.length} of ${total} products`}

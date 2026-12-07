@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useProducts } from "../context/ProductsContext";
 import {
   getProducts,
@@ -15,15 +15,20 @@ import {
 //   2. saves every add, edit and delete through Alfred's service (localStorage),
 //   3. then updates the context so every screen shows the change at once.
 //
+// `loading` is true until step 1 has run, so the page can show "Loading
+// products" instead of flashing "No products found".
+//
 // If Nana later loads the products inside ProductsProvider herself, step 1
 // does nothing (the list is no longer empty) and everything else still works.
 export default function useInventory() {
   const { products, dispatch } = useProducts();
+  const [loaded, setLoaded] = useState(products.length > 0);
 
   useEffect(() => {
     if (products.length === 0) {
       dispatch({ type: "SET_PRODUCTS", payload: getProducts() });
     }
+    setLoaded(true);
   }, [products.length, dispatch]);
 
   // data: { name, category, price, quantity, threshold }
@@ -45,5 +50,5 @@ export default function useInventory() {
     }
   }
 
-  return { products, addProduct, updateProduct, deleteProduct };
+  return { products, loading: !loaded, addProduct, updateProduct, deleteProduct };
 }
