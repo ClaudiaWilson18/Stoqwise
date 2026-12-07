@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Plus, Printer, History } from 'lucide-react';
 import { Button, Banner, Card, Table } from '../components/ui';
+import { useSales } from '../context/SalesContext';
+import { getSales } from '../data/productService';
 import '../styles/sales.css';
 
 // Fallback sample receipt data matching Alfred & Nana's agreed Sale data shape
@@ -22,10 +24,17 @@ const DEFAULT_SALE = {
 export default function Receipt() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { sales: contextSales } = useSales();
 
-  // If navigated from RecordSale with completed sale state, use it;
-  // otherwise fallback to the agreed mock sale data
-  const sale = location.state?.sale || DEFAULT_SALE;
+  // Prefer the sale passed via navigation state; otherwise show the latest recorded
+  // sale from SalesContext or localStorage, falling back to DEFAULT_SALE.
+  const sale = useMemo(() => {
+    if (location.state?.sale) return location.state.sale;
+    if (contextSales.length > 0) return contextSales[contextSales.length - 1];
+    const storedSales = getSales();
+    if (storedSales.length > 0) return storedSales[storedSales.length - 1];
+    return DEFAULT_SALE;
+  }, [location.state, contextSales]);
 
   // Columns definition for Alex's Table component
   const receiptColumns = useMemo(
@@ -44,13 +53,13 @@ export default function Receipt() {
         key: 'price',
         label: 'Price',
         numeric: true,
-        render: (item) => `GH₵ ${item.price.toFixed(2)}`,
+        render: (item) => `GH₵ ${Number(item.price || 0).toFixed(2)}`,
       },
       {
         key: 'total',
         label: 'Total',
         numeric: true,
-        render: (item) => `GH₵ ${(item.quantity * item.price).toFixed(2)}`,
+        render: (item) => `GH₵ ${(Number(item.quantity || 0) * Number(item.price || 0)).toFixed(2)}`,
       },
     ],
     []
@@ -132,7 +141,7 @@ export default function Receipt() {
         <div className="receipt-totals">
           <div className="receipt-total-row">
             <span>Subtotal</span>
-            <span className="num">GH₵ {sale.total.toFixed(2)}</span>
+            <span className="num">GH₵ {Number(sale.total || 0).toFixed(2)}</span>
           </div>
           <div className="receipt-total-row">
             <span>VAT / Tax (0%)</span>
@@ -140,7 +149,7 @@ export default function Receipt() {
           </div>
           <div className="receipt-total-row receipt-total-row--grand">
             <span>Total</span>
-            <span className="receipt-grand-amount">GH₵ {sale.total.toFixed(2)}</span>
+            <span className="receipt-grand-amount">GH₵ {Number(sale.total || 0).toFixed(2)}</span>
           </div>
         </div>
 
