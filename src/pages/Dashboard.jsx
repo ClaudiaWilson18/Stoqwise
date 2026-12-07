@@ -1,10 +1,26 @@
-import { useMemo } from 'react';
-import { Card } from '../components/ui';
+import { useState, useMemo } from 'react';
+import {
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from 'recharts';
+import { Card, Button } from '../components/ui';
 import { useSales } from '../context/SalesContext';
 import useInventory from '../hooks/useInventory';
 import { getProducts } from '../data/productService';
 import { getLowStockCount, getStockStatus } from '../utils/stock';
+import { getSalesByDay, getSalesByMonth } from '../utils/selectors';
 import '../styles/dashboard.css';
+
+const CHART_COLORS = {
+  teal: '#0f766e',
+  amber: '#d97706',
+  slate: '#475569',
+};
 
 function formatCurrency(amount) {
   return `GH₵ ${Number(amount || 0).toLocaleString('en-US', {
@@ -17,6 +33,11 @@ export default function Dashboard() {
   const { sales } = useSales();
   const { products: inventoryProducts } = useInventory();
   const products = inventoryProducts.length > 0 ? inventoryProducts : getProducts();
+  const [salesView, setSalesView] = useState('daily');
+
+  const salesTrendData = useMemo(() => {
+    return salesView === 'daily' ? getSalesByDay(sales) : getSalesByMonth(sales);
+  }, [sales, salesView]);
 
   const summary = useMemo(() => {
     const totalRevenue =
@@ -85,8 +106,85 @@ export default function Dashboard() {
         </Card>
       </section>
 
-      <section className="dashboard-charts" id="charts-area">
-        <p className="dashboard-placeholder">Chart area (Newton)</p>
+      <section className="dashboard-charts" id="charts-area" aria-label="Sales and stock charts">
+        <Card className="dashboard-chart-card dashboard-chart-card--wide">
+          <div className="dashboard-chart-header">
+            <div>
+              <h2 className="dashboard-chart-title">Sales trend</h2>
+              <p className="dashboard-chart-subtitle">
+                {salesView === 'daily' ? 'Daily revenue totals' : 'Monthly revenue totals'}
+              </p>
+            </div>
+            <div className="dashboard-toggle-group" role="group" aria-label="Sales chart period">
+              <Button
+                variant={salesView === 'daily' ? 'primary' : 'secondary'}
+                onClick={() => setSalesView('daily')}
+                aria-pressed={salesView === 'daily'}
+              >
+                Daily
+              </Button>
+              <Button
+                variant={salesView === 'monthly' ? 'primary' : 'secondary'}
+                onClick={() => setSalesView('monthly')}
+                aria-pressed={salesView === 'monthly'}
+              >
+                Monthly
+              </Button>
+            </div>
+          </div>
+
+          {salesTrendData.length === 0 ? (
+            <p className="dashboard-chart-empty">No recorded sales to display yet.</p>
+          ) : (
+            <div className="dashboard-chart-box">
+              <ResponsiveContainer width="100%" height={300}>
+                <LineChart
+                  data={salesTrendData}
+                  margin={{ top: 12, right: 20, left: 16, bottom: 24 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#d9d9d4" />
+                  <XAxis
+                    dataKey={salesView === 'daily' ? 'date' : 'month'}
+                    tick={{ fill: '#4b5563', fontSize: 12 }}
+                    label={{
+                      value: salesView === 'daily' ? 'Date' : 'Month',
+                      position: 'insideBottom',
+                      offset: -14,
+                      fill: '#4b5563',
+                      fontSize: 13,
+                    }}
+                  />
+                  <YAxis
+                    tick={{ fill: '#4b5563', fontSize: 12 }}
+                    label={{
+                      value: 'Revenue (GH₵)',
+                      angle: -90,
+                      position: 'insideLeft',
+                      offset: -4,
+                      fill: '#4b5563',
+                      fontSize: 13,
+                    }}
+                  />
+                  <Tooltip
+                    formatter={(value) => [formatCurrency(value), 'Revenue']}
+                    labelFormatter={(label) =>
+                      salesView === 'daily' ? `Date: ${label}` : `Month: ${label}`
+                    }
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="total"
+                    name="Sales"
+                    stroke={CHART_COLORS.teal}
+                    strokeWidth={2.5}
+                    dot={{ fill: CHART_COLORS.teal, r: 4 }}
+                    activeDot={{ r: 6 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </Card>
       </section>
     </div>
   );
