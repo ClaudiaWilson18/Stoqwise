@@ -1,28 +1,50 @@
 import { useState } from 'react';
 import { exportCSV, exportPDF } from '../utils/export';
-
-const salesData = [
-  { receipt: 'R001', date: '2026-12-01', staff: 'Staff 1', items: 5, total: 250 },
-  { receipt: 'R002', date: '2026-12-02', staff: 'Staff 2', items: 3, total: 150 },
-  { receipt: 'R003', date: '2026-12-03', staff: 'Staff 1', items: 8, total: 400 },
-  { receipt: 'R004', date: '2026-12-04', staff: 'Staff 3', items: 2, total: 100 },
-];
+import { useSales } from '../context/SalesContext';
+import { useProducts } from '../context/ProductsContext';
 
 export default function Reports() {
+  const { sales } = useSales();
+  const { products } = useProducts();
+
   const [reportType, setReportType] = useState('Sales Report');
-  const [fromDate, setFromDate] = useState('2026-12-01');
+  const [fromDate, setFromDate] = useState('2026-10-01');
   const [toDate, setToDate] = useState('2026-12-31');
-  const [report, setReport] = useState(salesData);
+  const [report, setReport] = useState(sales);
 
   const generateReport = () => {
-    const filtered = salesData.filter(
-      (sale) => sale.date >= fromDate && sale.date <= toDate
-    );
-    setReport(filtered);
+    if (reportType === 'Sales Report') {
+      const filtered = sales.filter((sale) => {
+        const saleDate = sale.date.slice(0, 10);
+        return saleDate >= fromDate && saleDate <= toDate;
+      });
+      setReport(filtered);
+    } else {
+      setReport(products);
+    }
   };
 
-  const totalSales = report.reduce((sum, sale) => sum + sale.total, 0);
-  const itemsSold = report.reduce((sum, sale) => sum + sale.items, 0);
+  const totalSales =
+    reportType === 'Sales Report'
+      ? report.reduce((sum, sale) => sum + sale.total, 0)
+      : 0;
+
+  const itemsSold =
+    reportType === 'Sales Report'
+      ? report.reduce(
+          (sum, sale) =>
+            sum + sale.items.reduce((itemSum, item) => itemSum + item.quantity, 0),
+          0
+        )
+      : 0;
+
+  const lowStockItems = products.filter(
+    (product) => product.quantity > 0 && product.quantity <= product.threshold
+  );
+
+  const outOfStockItems = products.filter(
+    (product) => product.quantity === 0
+  );
 
   const cardStyle = {
     background: '#ffffff',
@@ -32,6 +54,60 @@ export default function Reports() {
     flex: '1',
     minWidth: '150px',
   };
+
+  const salesColumns = ['Receipt No.', 'Date', 'Staff', 'Items', 'Total'];
+  const inventoryColumns = ['Product', 'Category', 'Quantity', 'Threshold', 'Price'];
+
+  const exportReport = () => {
+    if (reportType === 'Sales Report') {
+      const rows = report.map((sale) => ({
+        receiptNumber: sale.receiptNumber,
+        date: sale.date.slice(0, 10),
+        staff: sale.staff,
+        items: sale.items.reduce((sum, item) => sum + item.quantity, 0),
+        total: sale.total,
+      }));
+
+      exportCSV(rows, 'sales-report.csv');
+
+      exportPDF(
+        'Sales Report',
+        salesColumns,
+        report.map((sale) => [
+          sale.receiptNumber,
+          sale.date.slice(0, 10),
+          sale.staff,
+          sale.items.reduce((sum, item) => sum + item.quantity, 0),
+          `GH₵ ${sale.total.toFixed(2)}`,
+        ])
+      );
+    } else {
+      const rows = report.map((product) => ({
+        name: product.name,
+        category: product.category,
+        quantity: product.quantity,
+        threshold: product.threshold,
+        price: product.price,
+      }));
+
+      exportCSV(rows, 'inventory-report.csv');
+
+      exportPDF(
+        'Inventory Report',
+        inventoryColumns,
+        report.map((product) => [
+          product.name,
+          product.category,
+          product.quantity,
+          product.threshold,
+          `GH₵ ${product.price}`,
+        ])
+      );
+    }
+  };
+
+  const columns =
+    reportType === 'Sales Report' ? salesColumns : inventoryColumns;
 
   return (
     <div style={{ padding: '25px', background: '#f8fafc', minHeight: '100vh' }}>
@@ -44,7 +120,13 @@ export default function Reports() {
         <div style={{ display: 'flex', gap: '15px', flexWrap: 'wrap', alignItems: 'end' }}>
           <div>
             <label>Report Type</label><br />
-            <select value={reportType} onChange={(e) => setReportType(e.target.value)}>
+            <select
+              value={reportType}
+              onChange={(e) => {
+                setReportType(e.target.value);
+                setReport(e.target.value === 'Sales Report' ? sales : products);
+              }}
+            >
               <option>Sales Report</option>
               <option>Inventory Report</option>
             </select>
@@ -52,12 +134,20 @@ export default function Reports() {
 
           <div>
             <label>From</label><br />
-            <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+            />
           </div>
 
           <div>
             <label>To</label><br />
-            <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+            />
           </div>
 
           <button onClick={generateReport}>Generate Report</button>
@@ -79,12 +169,12 @@ export default function Reports() {
 
         <div style={cardStyle}>
           <p>Low-Stock Items</p>
-          <h2>8</h2>
+          <h2>{lowStockItems.length}</h2>
         </div>
 
         <div style={cardStyle}>
           <p>Out of Stock Items</p>
-          <h2>3</h2>
+          <h2>{outOfStockItems.length}</h2>
         </div>
       </div>
 
@@ -92,37 +182,20 @@ export default function Reports() {
         <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
           <h3>Report Details</h3>
 
-          <div>
-            <button onClick={() => exportCSV(report, 'sales-report.csv')}>
-              Export CSV
-            </button>
-
-            {' '}
-
-            <button onClick={() =>
-              exportPDF(
-                'Sales Report',
-                ['Receipt No.', 'Date', 'Staff', 'Items', 'Total'],
-                report.map((sale) => [
-                  sale.receipt,
-                  sale.date,
-                  sale.staff,
-                  sale.items,
-                  `GH₵ ${sale.total}`,
-                ])
-              )
-            }>
-              Export PDF
-            </button>
-          </div>
+          <button onClick={exportReport}>
+            Export CSV and PDF
+          </button>
         </div>
 
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '15px' }}>
             <thead>
               <tr>
-                {['Receipt No.', 'Date', 'Staff', 'Items', 'Total'].map((heading) => (
-                  <th key={heading} style={{ padding: '12px', borderBottom: '1px solid #ddd', textAlign: 'left' }}>
+                {columns.map((heading) => (
+                  <th
+                    key={heading}
+                    style={{ padding: '12px', borderBottom: '1px solid #ddd', textAlign: 'left' }}
+                  >
                     {heading}
                   </th>
                 ))}
@@ -130,20 +203,38 @@ export default function Reports() {
             </thead>
 
             <tbody>
-              {report.map((sale) => (
-                <tr key={sale.receipt}>
-                  <td style={{ padding: '12px', borderBottom: '1px solid #eee' }}>{sale.receipt}</td>
-                  <td style={{ padding: '12px', borderBottom: '1px solid #eee' }}>{sale.date}</td>
-                  <td style={{ padding: '12px', borderBottom: '1px solid #eee' }}>{sale.staff}</td>
-                  <td style={{ padding: '12px', borderBottom: '1px solid #eee' }}>{sale.items}</td>
-                  <td style={{ padding: '12px', borderBottom: '1px solid #eee' }}>GH₵ {sale.total}</td>
+              {report.map((item) => (
+                <tr
+                  key={
+                    reportType === 'Sales Report'
+                      ? item.id
+                      : item.id
+                  }
+                >
+                  {reportType === 'Sales Report' ? (
+                    <>
+                      <td style={{ padding: '12px', borderBottom: '1px solid #eee' }}>{item.receiptNumber}</td>
+                      <td style={{ padding: '12px', borderBottom: '1px solid #eee' }}>{item.date.slice(0, 10)}</td>
+                      <td style={{ padding: '12px', borderBottom: '1px solid #eee' }}>{item.staff}</td>
+                      <td style={{ padding: '12px', borderBottom: '1px solid #eee' }}>{item.items.reduce((sum, saleItem) => sum + saleItem.quantity, 0)}</td>
+                      <td style={{ padding: '12px', borderBottom: '1px solid #eee' }}>GH₵ {item.total.toFixed(2)}</td>
+                    </>
+                  ) : (
+                    <>
+                      <td style={{ padding: '12px', borderBottom: '1px solid #eee' }}>{item.name}</td>
+                      <td style={{ padding: '12px', borderBottom: '1px solid #eee' }}>{item.category}</td>
+                      <td style={{ padding: '12px', borderBottom: '1px solid #eee' }}>{item.quantity}</td>
+                      <td style={{ padding: '12px', borderBottom: '1px solid #eee' }}>{item.threshold}</td>
+                      <td style={{ padding: '12px', borderBottom: '1px solid #eee' }}>GH₵ {item.price}</td>
+                    </>
+                  )}
                 </tr>
               ))}
 
               {report.length === 0 && (
                 <tr>
-                  <td colSpan="5" style={{ padding: '20px', textAlign: 'center' }}>
-                    No records found for this date range.
+                  <td colSpan={columns.length} style={{ padding: '20px', textAlign: 'center' }}>
+                    No records found.
                   </td>
                 </tr>
               )}
