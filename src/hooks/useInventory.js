@@ -28,6 +28,7 @@ export default function useInventory() {
     if (products.length === 0) {
       dispatch({ type: "SET_PRODUCTS", payload: getProducts() });
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoaded(true);
   }, [products.length, dispatch]);
 
