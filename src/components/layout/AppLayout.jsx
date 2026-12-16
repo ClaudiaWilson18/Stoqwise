@@ -1,7 +1,8 @@
 import { Outlet } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import TopBar from './TopBar'
-
+import BottomNav from './BottomNav'
+import './layout.css'
 export default function AppLayout() {
     return (
         <div className="app-layout" style={{ display: 'flex', minHeight: '100vh' }}>
@@ -12,6 +13,7 @@ export default function AppLayout() {
                     <Outlet />
                 </main>
             </div>
+            <BottomNav />
         </div>
     )
 }
