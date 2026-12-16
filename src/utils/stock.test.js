@@ -30,7 +30,7 @@ describe('low-stock selectors', () => {
     const items = getLowStockItems(seedProducts);
     const statuses = items.map(getStockStatus);
     expect(statuses.every((s) => s !== 'In stock')).toBe(true);
-    expect(items.length).toBe(6); // 5 low + 1 out of stock in the seed data
+    expect(items.length).toBe(30); // 25 low + 5 out of stock in the seed data
   });
 
   it('getLowStockCount matches getLowStockItems', () => {

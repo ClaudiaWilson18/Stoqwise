@@ -1,14 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import { LayoutDashboard, Package, ShoppingCart, ClipboardList, TrendingUp } from 'lucide-react'
-
-const NAV_LINKS = [
-    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['Admin', 'Sales Staff'] },
-    { to: '/inventory', label: 'Inventory', icon: Package, roles: ['Admin'] },
-    { to: '/sales/new', label: 'Record sale', icon: ShoppingCart, roles: ['Admin', 'Sales Staff'] },
-    { to: '/sales', label: 'Sales history', icon: ClipboardList, roles: ['Admin', 'Sales Staff'] },
-    { to: '/reports', label: 'Reports', icon: TrendingUp, roles: ['Admin'] },
-]
+import { NAV_LINKS } from './navLinks'
 
 export default function Sidebar() {
     const { role } = useAuth()
