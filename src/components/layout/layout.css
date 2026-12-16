@@ -1,10 +1,19 @@
-.bottom-nav {
+.bottom-nav,
+.topbar-brand {
     display: none;
 }
 
 @media (max-width: 639px) {
-    .sidebar {
+    .sidebar,
+    .topbar-title,
+    .topbar-user {
         display: none;
+    }
+
+    .topbar-brand {
+        display: inline;
+        font-size: 20px;
+        font-weight: 700;
     }
 
     .app-layout {

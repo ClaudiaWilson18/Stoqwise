@@ -36,9 +36,9 @@ export default function TopBar() {
                 borderBottom: '1px solid #ddd',
             }}
         >
-            <h1 style={{ margin: 0, fontSize: 20 }}>{title}</h1>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-        <span>
+            <span className="topbar-brand">Stoqwise</span>
+            <h1 className="topbar-title" style={{ margin: 0, fontSize: 20 }}>{title}</h1>            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+       <span className="topbar-user">
                   {user?.name} ({user?.role})
         </span>
                 <button
