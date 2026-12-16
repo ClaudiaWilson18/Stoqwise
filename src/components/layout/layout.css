@@ -52,3 +52,33 @@
         font-weight: 700;
     }
 }
+.topbar-menu {
+    display: none;
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+    .sidebar {
+        display: none;
+    }
+
+    .menu-open .sidebar {
+        display: block;
+        position: fixed;
+        top: 64px;
+        bottom: 0;
+        left: 0;
+        background: #ffffff;
+        z-index: 20;
+    }
+
+    .topbar-menu {
+        display: block;
+        min-height: 44px;
+        padding: 0 12px;
+        margin-right: 12px;
+    }
+
+    .topbar > div {
+        margin-left: auto;
+    }
+}
