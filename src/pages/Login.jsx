@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import '../styles/login.css'
 import { getUsers } from '../data/productService'
+import Logo from '../components/Logo'
 import { required, usernameOrEmail } from '../utils/validators'
 import { useAuth } from '../context/AuthContext'
 
@@ -53,8 +54,10 @@ export default function Login() {
     return (
         <main className="login-page">
             <form className="login-card" onSubmit={handleSubmit}>
-                <h1>Stoqwise</h1>
-                <p className="login-subtitle">Log in to continue</p>
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
+                    <Logo size={56} />
+                </div>
+                <h1>Stoqwise</h1>                <p className="login-subtitle">Log in to continue</p>
 
                 <div className="login-error" role="alert">{error}</div>
 

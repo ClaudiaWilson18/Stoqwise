@@ -53,6 +53,26 @@ export function addUser({ name, username, password }) {
   return { ok: true, user };
 }
 
+export function updateUserRole(id, role) {
+  if (role !== 'Admin' && role !== 'Sales Staff') {
+    return { ok: false, error: 'Unknown role' };
+  }
+  const users = getUsers();
+  const target = users.find((u) => u.id === id);
+  if (!target) return { ok: false, error: 'User not found' };
+
+  const adminCount = users.filter((u) => u.role === 'Admin').length;
+  if (target.role === 'Admin' && role !== 'Admin' && adminCount <= 1) {
+    return { ok: false, error: 'There must be at least one Admin' };
+  }
+
+  save(
+      KEYS.users,
+      users.map((u) => (u.id === id ? { ...u, role } : u))
+  );
+  return { ok: true };
+}
+
 export function getProductById(id) {
   return getProducts().find((p) => p.id === id) || null;
 }

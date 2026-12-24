@@ -63,3 +63,9 @@
   font-size: 13px;
   color: #4b5563;
 }
+
+.low-stock__list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
