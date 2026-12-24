@@ -8,6 +8,7 @@ import RecordSale from './pages/RecordSale'
 import Receipt from './pages/Receipt'
 import SalesHistory from './pages/SalesHistory'
 import Reports from './pages/Reports'
+import Users from './pages/Users'
 import AppLayout from './components/layout/AppLayout'
 import ProtectedRoute from './components/ProtectedRoute'
 import RoleRoute from './components/RoleRoute'
@@ -30,8 +31,8 @@ export default function App() {
             <Route path="/inventory" element={<Inventory />} />
             <Route path="/inventory/new" element={<ProductForm />} />
             <Route path="/inventory/:id/edit" element={<ProductForm />} />
-            <Route path="/reports" element={<Reports />} />
-          </Route>
+              <Route path="/reports" element={<Reports />} />
+              <Route path="/users" element={<Users />} />          </Route>
         </Route>
       </Route>
     </Routes>
