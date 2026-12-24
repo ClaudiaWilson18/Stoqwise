@@ -1,0 +1,85 @@
+.bottom-nav,
+.topbar-brand {
+    display: none;
+}
+
+@media (max-width: 639px) {
+    .sidebar,
+    .topbar-title,
+    .topbar-user {
+        display: none;
+    }
+
+    .topbar-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;        font-size: 20px;
+        font-weight: 700;
+    }
+
+    .app-layout {
+        padding-bottom: 64px;
+    }
+
+    .app-layout > div {
+        min-width: 0;
+    }
+
+    .bottom-nav {
+        display: flex;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: #ffffff;
+        border-top: 1px solid #d9d9d4;
+        z-index: 10;
+    }
+
+    .bottom-nav a {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 56px;
+        font-size: 13px;
+        text-decoration: none;
+        color: #4b5563;
+    }
+
+    .bottom-nav a.active {
+        color: #0f766e;
+        font-weight: 700;
+    }
+}
+.topbar-menu {
+    display: none;
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+    .sidebar {
+        display: none;
+    }
+
+    .menu-open .sidebar {
+        display: block;
+        position: fixed;
+        top: 64px;
+        bottom: 0;
+        left: 0;
+        background: #ffffff;
+        z-index: 20;
+    }
+
+    .topbar-menu {
+        display: block;
+        min-height: 44px;
+        padding: 0 12px;
+        margin-right: 12px;
+    }
+
+    .topbar > div {
+        margin-left: auto;
+    }
+}
