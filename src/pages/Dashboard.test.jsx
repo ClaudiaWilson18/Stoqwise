@@ -5,7 +5,7 @@ import '@testing-library/jest-dom/vitest';
 import { AuthProvider } from '../context/AuthContext';
 import { ProductsProvider } from '../context/ProductsContext';
 import { SalesProvider } from '../context/SalesContext';
-import { recordSale, getSales } from '../data/productService';
+import { recordSale } from '../data/productService';
 import Dashboard from './Dashboard';
 
 // Mock Recharts ResponsiveContainer so charts render inside jsdom without DOM layout width/height
@@ -45,10 +45,10 @@ describe('Dashboard summary cards and charts', () => {
     renderDashboard();
 
     // Summary cards
-    expect(screen.getByText('Total revenue')).toBeInTheDocument();
-    expect(screen.getByText('Units sold')).toBeInTheDocument();
-    expect(screen.getByText('Products tracked')).toBeInTheDocument();
-    expect(screen.getByText('Low or out of stock')).toBeInTheDocument();
+    expect(screen.getByText("Today's sales")).toBeInTheDocument();
+    expect(screen.getByText('Monthly sales')).toBeInTheDocument();
+    expect(screen.getByText('Products in stock')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Low-stock items' })).toBeInTheDocument();
 
     // Charts
     expect(screen.getByRole('heading', { name: 'Sales trend' })).toBeInTheDocument();
@@ -75,11 +75,10 @@ describe('Dashboard summary cards and charts', () => {
   });
 
   it('reflects newly recorded sales in Dashboard summary count', () => {
-    const baseCount = getSales().length;
+
     recordSale('Newton Nsiah Arthur', [{ productId: 1, quantity: 2 }]);
 
     renderDashboard();
 
-    expect(screen.getByText(`Across ${baseCount + 1} recorded sales`)).toBeInTheDocument();
-  });
+    expect(screen.getByText('1 sale today')).toBeInTheDocument();  });
 });

@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { NAV_LINKS } from './navLinks'
-
+import Logo from '../Logo'
 export default function Sidebar() {
     const { role } = useAuth()
 
@@ -9,8 +9,10 @@ export default function Sidebar() {
 
     return (
         <nav className="sidebar" style={{ width: 220, padding: 16, borderRight: '1px solid #ddd' }}>
-            <h2 style={{ marginTop: 0 }}>Stoqwise</h2>
-            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+            <h2 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Logo size={32} />
+                <span>Stoqwise</span>
+            </h2>            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                 {links.map(({ to, label, icon: Icon }) => (
                     <li key={to}>
                         <NavLink

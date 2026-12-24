@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ResponsiveContainer,
   LineChart,
@@ -11,7 +12,7 @@ import {
   CartesianGrid,
   Tooltip,
 } from 'recharts';
-import { Card, Button } from '../components/ui';
+import { Card, Button, Input } from '../components/ui';
 import { useSales } from '../context/SalesContext';
 import useInventory from '../hooks/useInventory';
 import { getProducts } from '../data/productService';
@@ -37,8 +38,15 @@ const STOCK_LEVEL_COLORS = {
   'Out of stock': CHART_COLORS.slate,
 };
 
-function formatCurrency(amount) {
-  return `GH₵ ${Number(amount || 0).toLocaleString('en-US', {
+// Turns an ISO date into YYYY-MM-DD in local time.
+function toDay(iso) {
+  const d = new Date(iso);
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${month}-${day}`;
+}
+
+function formatCurrency(amount) {  return `GH₵ ${Number(amount || 0).toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -49,7 +57,24 @@ export default function Dashboard() {
   const { products: inventoryProducts } = useInventory();
   const products = inventoryProducts.length > 0 ? inventoryProducts : getProducts();
   const [salesView, setSalesView] = useState('daily');
+  const navigate = useNavigate();
+  const [query, setQuery] = useState('');
 
+  const term = query.trim().toLowerCase();
+  const productMatches = useMemo(() => {
+    if (!term) return [];
+    return products
+        .filter((p) => p.name.toLowerCase().includes(term) || p.category.toLowerCase().includes(term))
+        .slice(0, 5);
+  }, [term, products]);
+  const saleMatches = useMemo(() => {
+    if (!term) return [];
+    return sales
+        .filter(
+            (s) => s.receiptNumber.toLowerCase().includes(term) || s.staff.toLowerCase().includes(term)
+        )
+        .slice(0, 5);
+  }, [term, sales]);
   const salesTrendData = useMemo(() => {
     return salesView === 'daily' ? getSalesByDay(sales) : getSalesByMonth(sales);
   }, [sales, salesView]);
@@ -70,7 +95,16 @@ export default function Dashboard() {
     const totalProducts = products.length;
     const inStockCount = products.filter((p) => getStockStatus(p) === 'In stock').length;
     const lowStockCount = getLowStockCount(products);
-
+    const availableCount = products.filter((p) => Number(p.quantity) > 0).length;
+    const today = toDay(new Date().toISOString());
+    const todaySalesList = sales.filter((sale) => toDay(sale.date) === today);
+    const monthSalesList = sales.filter((sale) => toDay(sale.date).slice(0, 7) === today.slice(0, 7));
+    const sumTotals = (list) =>
+        Math.round(list.reduce((sum, sale) => sum + Number(sale.total || 0), 0) * 100) / 100;
+    const todaySales = sumTotals(todaySalesList);
+    const todayCount = todaySalesList.length;
+    const monthSales = sumTotals(monthSalesList);
+    const monthCount = monthSalesList.length;
     return {
       totalRevenue,
       totalSales,
@@ -78,6 +112,11 @@ export default function Dashboard() {
       averageSale,
       totalProducts,
       inStockCount,
+      availableCount,
+      todaySales,
+      todayCount,
+      monthSales,
+      monthCount,
       lowStockCount,
     };
   }, [sales, products]);
@@ -86,30 +125,74 @@ export default function Dashboard() {
       <div className="dashboard">
         <h1>Dashboard</h1>
 
-        <section className="dashboard-lowstock" id="lowstock-area">
-          <LowStockAlert products={products} />        </section>
+        <div className="dashboard-search">
+          <Input
+              label="Search products or sales"
+              type="search"
+              placeholder="Product name, receipt number or staff"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+          />
+          {term && (
+              <Card className="dashboard-search-results">
+                <h2 className="dashboard-search-heading">Products</h2>
+                {productMatches.length === 0 ? (
+                    <p className="dashboard-search-empty">No products found.</p>
+                ) : (
+                    <ul className="dashboard-search-list">
+                      {productMatches.map((p) => (
+                          <li key={p.id}>
+                            <span>{p.name}</span>
+                            <span>
+                      {p.quantity} in stock, {getStockStatus(p)}
+                    </span>
+                          </li>
+                      ))}
+                    </ul>
+                )}
+                <h2 className="dashboard-search-heading">Sales</h2>
+                {saleMatches.length === 0 ? (
+                    <p className="dashboard-search-empty">No sales found.</p>
+                ) : (
+                    <ul className="dashboard-search-list">
+                      {saleMatches.map((s) => (
+                          <li key={s.id}>
+                    <span>
+                      {s.receiptNumber}, {s.staff}, {formatCurrency(s.total)}
+                    </span>
+                            <Button
+                                variant="secondary"
+                                onClick={() => navigate('/receipt', { state: { sale: s } })}
+                            >
+                              View
+                            </Button>
+                          </li>
+                      ))}
+                    </ul>
+                )}
+              </Card>
+          )}
+        </div>
+
+        <section className="dashboard-lowstock" id="lowstock-area">          <LowStockAlert products={products} />        </section>
 
         <section className="dashboard-cards" id="summary-cards-area" aria-label="Summary metrics">
-          <Card title="Total revenue" className="dashboard-stat-card">
+          <Card title="Today's sales"  className="dashboard-stat-card">
             <div className="stat-number dashboard-stat-value--primary">
-              {formatCurrency(summary.totalRevenue)}
-            </div>
-            <p className="dashboard-stat-meta">Across {summary.totalSales} recorded sales</p>
+              {formatCurrency(summary.todaySales)}            </div>
+            <p className="dashboard-stat-meta">{summary.todayCount} {summary.todayCount === 1 ? 'sale' : 'sales'} today</p>
           </Card>
 
-          <Card title="Units sold" className="dashboard-stat-card">
-            <div className="stat-number">{summary.totalUnitsSold}</div>
-            <p className="dashboard-stat-meta">
-              Avg {formatCurrency(summary.averageSale)} per sale
-            </p>
+          <Card title="Monthly sales" className="dashboard-stat-card">
+            <div className="stat-number">{formatCurrency(summary.monthSales)}</div>            <p className="dashboard-stat-meta">
+            {summary.monthCount} {summary.monthCount === 1 ? 'sale' : 'sales'} this month            </p>
           </Card>
 
-          <Card title="Products tracked" className="dashboard-stat-card">
-            <div className="stat-number">{summary.totalProducts}</div>
-            <p className="dashboard-stat-meta">{summary.inStockCount} currently in stock</p>
+          <Card title="Products in stock" className="dashboard-stat-card">
+            <div className="stat-number">{summary.availableCount}</div>            <p className="dashboard-stat-meta">of {summary.totalProducts} products tracked</p>
           </Card>
 
-          <Card title="Low or out of stock" className="dashboard-stat-card">
+          <Card title="Low-stock items" className="dashboard-stat-card">
             <div
                 className={`stat-number ${
                     summary.lowStockCount > 0 ? 'dashboard-stat-value--warning' : ''

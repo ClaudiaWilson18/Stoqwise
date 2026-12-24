@@ -11,8 +11,9 @@
     }
 
     .topbar-brand {
-        display: inline;
-        font-size: 20px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;        font-size: 20px;
         font-weight: 700;
     }
 

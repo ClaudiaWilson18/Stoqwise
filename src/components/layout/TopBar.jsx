@@ -1,6 +1,8 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { LogOut } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import Logo from '../Logo'
+
 const PAGE_TITLES = {
     '/dashboard': 'Dashboard',
     '/inventory': 'Inventory',
@@ -9,7 +11,7 @@ const PAGE_TITLES = {
     '/receipt': 'Receipt',
     '/sales': 'Sales history',
     '/reports': 'Reports',
-}
+    '/users': 'Users',}
 
 export default function TopBar({ onMenuClick }) {    const { pathname } = useLocation()
     const navigate = useNavigate()
@@ -38,8 +40,10 @@ export default function TopBar({ onMenuClick }) {    const { pathname } = useLoc
             <button type="button" className="topbar-menu" onClick={onMenuClick}>
                 Menu
             </button>
-            <span className="topbar-brand">Stoqwise</span>
-
+            <span className="topbar-brand">
+    <Logo size={28} />
+    <span>Stoqwise</span>
+</span>
             <h1 className="topbar-title" style={{ margin: 0, fontSize: 20 }}>{title}</h1>            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
        <span className="topbar-user">
                   {user?.name} ({user?.role})
