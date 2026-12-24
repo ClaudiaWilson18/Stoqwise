@@ -660,3 +660,14 @@
 .sale-qty-input.sale-qty-input--error {
     border: 2px solid #B91C1C;
 }
+
+@media (max-width: 639px) {
+  .sale-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sale-catalog-card .table-wrap {
+    max-height: 60vh;
+    overflow: auto;
+  }
+}
