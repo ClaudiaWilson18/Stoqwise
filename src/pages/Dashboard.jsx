@@ -22,6 +22,7 @@ import {
   getTopProducts,
   getStockLevels,
 } from '../utils/selectors';
+import LowStockAlert from '../components/LowStockAlert';
 import '../styles/dashboard.css';
 
 const CHART_COLORS = {
@@ -86,8 +87,7 @@ export default function Dashboard() {
         <h1>Dashboard</h1>
 
         <section className="dashboard-lowstock" id="lowstock-area">
-          <p className="dashboard-placeholder">Low-stock area (Alfred)</p>
-        </section>
+          <LowStockAlert products={products} />        </section>
 
         <section className="dashboard-cards" id="summary-cards-area" aria-label="Summary metrics">
           <Card title="Total revenue" className="dashboard-stat-card">
